@@ -7,5 +7,12 @@ export async function onRequest(context) {
       308
     );
   }
+  const path = url.pathname.toLowerCase();
+  if (path.endsWith(".cjs") || path.endsWith(".map")) {
+    return new Response("Not Found", {
+      status: 404,
+      headers: { "Cache-Control": "no-store" },
+    });
+  }
   return context.next();
 }
