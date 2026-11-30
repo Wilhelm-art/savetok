@@ -11,6 +11,17 @@ interface DownloadCardProps {
   key?: string;
 }
 
+function safeHttpUrl(rawUrl?: string): string {
+  if (!rawUrl) return "https://www.tiktok.com";
+  try {
+    const u = new URL(rawUrl);
+    if (u.protocol === "https:" || u.protocol === "http:") return u.toString();
+  } catch {
+    // fallback below
+  }
+  return "https://www.tiktok.com";
+}
+
 export default function DownloadCard({ result, t, onReset }: DownloadCardProps) {
   const isPhotoPost = result.mediaType === "photo" && Array.isArray(result.images) && result.images.length > 0;
   const [selectedPhotoIndex, setSelectedPhotoIndex] = useState(0);
@@ -248,7 +259,7 @@ export default function DownloadCard({ result, t, onReset }: DownloadCardProps) 
               </span>
               <a
                 id="creator-tiktok-link"
-                href={result.authorUrl}
+                href={safeHttpUrl(result.authorUrl)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-gray-400 hover:text-[#FF4B72] transition-colors p-1"

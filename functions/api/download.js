@@ -41,8 +41,8 @@ export async function onRequestGet(context) {
   const requestedType = reqUrl.searchParams.get('type'); // 'video' | 'photo' | 'audio'
   const customId = reqUrl.searchParams.get('id');
 
-  if (!rawUrl || typeof rawUrl !== 'string') {
-    return Response.json({ error: 'URL parameter is required.' }, { status: 400 });
+  if (!rawUrl || typeof rawUrl !== 'string' || rawUrl.length > 2048) {
+    return Response.json({ error: 'URL parameter is required and must be under 2048 chars.' }, { status: 400 });
   }
 
   try {
@@ -74,17 +74,32 @@ export async function onRequestGet(context) {
       prefix = 'photo';
     }
 
-    // Fetch the raw media from TikTok's CDN with 15s timeout
+    // Fetch the raw media from TikTok's CDN with manual redirect validation & 15s timeout
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15000);
-
-    const response = await fetch(rawUrl, {
+    const fetchOpts = {
       signal: controller.signal,
+      redirect: 'manual',
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
         'Referer': 'https://www.tiktok.com/'
       }
-    });
+    };
+
+    let response = await fetch(rawUrl, fetchOpts);
+    if ([301, 302, 303, 307, 308].includes(response.status)) {
+      const loc = response.headers.get('location');
+      if (!loc) {
+        clearTimeout(timeout);
+        return Response.json({ error: 'Invalid redirect from media source.' }, { status: 502 });
+      }
+      const redirectUrl = new URL(loc, parsedUrl.origin);
+      if (redirectUrl.protocol !== 'https:' || !allowedCdnRegex.test(redirectUrl.hostname)) {
+        clearTimeout(timeout);
+        return Response.json({ error: 'Redirect to unauthorized domain denied.' }, { status: 403 });
+      }
+      response = await fetch(redirectUrl.toString(), fetchOpts);
+    }
 
     clearTimeout(timeout);
 

@@ -3,6 +3,7 @@ node_modules/
 
 # Production builds & artifacts
 dist/
+dist-server/
 build/
 .vercel/
 
